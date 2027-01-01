@@ -1,4 +1,4 @@
-// The screens for every game. The daily page and the practice page both use these.
+// The screens for every game. Used by the game and by tests/games.html.
 // play(day, { root, win, cheer, worry, restart }) draws one game inside root.
 const Puzzles = (() => {
   function button(label, onClick, className = '') {
@@ -112,6 +112,7 @@ const Puzzles = (() => {
           if (open.length === 2 || open.includes(i) || found.has(i)) return;
           open.push(i);
           buttons[i].textContent = face;
+          buttons[i].setAttribute('aria-label', `Card ${i + 1}, ${face}`);
           buttons[i].classList.add('up');
           if (open.length < 2) return;
           const [a, b] = open;
@@ -123,7 +124,7 @@ const Puzzles = (() => {
           } else {
             worry();
             setTimeout(() => {
-              for (const k of open) { buttons[k].textContent = ''; buttons[k].classList.remove('up'); }
+              for (const k of open) { buttons[k].textContent = ''; buttons[k].classList.remove('up'); buttons[k].setAttribute('aria-label', `Card ${k + 1}`); }
               open = [];
             }, 800);
           }
@@ -175,7 +176,6 @@ const Puzzles = (() => {
           ['Top', 'Right', 'Bottom', 'Left'].forEach((side, d) => {
             if (!(open & (1 << d))) b.style[`border${side}Color`] = 'var(--ink)';
           });
-          b.setAttribute('aria-label', `Maze square ${i + 1}`);
           return b;
         });
         const seen = new Set();
@@ -185,6 +185,8 @@ const Puzzles = (() => {
           cells.forEach((c, i) => {
             c.classList.toggle('fog', !seen.has(i));
             c.textContent = i === at ? '🐾' : i === size * size - 1 ? '🍪' : '';
+            const what = i === at ? 'you are here' : i === size * size - 1 ? 'cookie' : seen.has(i) ? 'explored' : 'fog';
+            c.setAttribute('aria-label', `Row ${Math.floor(i / size) + 1}, column ${(i % size) + 1}, ${what}`);
           });
         };
         function go(dir) {
@@ -289,7 +291,11 @@ const Puzzles = (() => {
         const log = box('log');
         const row = (letters, marks = []) => box('sniff-row', [0, 1, 2, 3, 4].map((i) => {
           const mark = marks[i] === undefined ? '' : marks[i] === 0 ? '🐾' : marks[i] > 0 ? '↑' : '↓';
-          return box(`tile ${marks[i] === 0 ? 'hit' : ''}`, [box('', [letters[i] ?? ''], 'b'), box('', [mark], 'small')]);
+          const tile = box(`tile ${marks[i] === 0 ? 'hit' : ''}`, [box('', [letters[i] ?? ''], 'b'), box('', [mark], 'small')]);
+          const said = { '🐾': 'right letter', '↑': 'hidden letter is later', '↓': 'hidden letter is earlier', '': '' }[mark];
+          tile.setAttribute('role', 'img');
+          tile.setAttribute('aria-label', letters[i] ? `${letters[i]} ${said}` : 'empty');
+          return tile;
         }));
         let current = row([]);
         const redraw = () => { const next = row(typed); current.replaceWith(next); current = next; };

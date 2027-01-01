@@ -6,14 +6,14 @@ const today = () => Game.dayNumber();
 let pet, missed = 0, shownDay, shownPace;
 
 function load() {
+  let raw = null;
   try {
-    const p = JSON.parse(localStorage.getItem(KEY));
-    // Saved data can be edited by hand, so check it before drawing anything from it.
-    const within = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
-    if (p && within(p.species, Game.SPECIES.length - 1) && within(p.hue, 359) && within(p.hearts, Game.MAX_HEARTS)
-      && within(p.treats, 1e6) && within(p.streak, 1e6) && Number.isInteger(p.born) && Number.isInteger(p.settled)
-      && typeof p.name === 'string' && p.best) return p;
-  } catch { /* unreadable or blocked storage: start fresh */ }
+    raw = localStorage.getItem(KEY);
+    const p = Game.restore(JSON.parse(raw));
+    if (p) return p;
+  } catch { /* unreadable or blocked storage */ }
+  // Keep a copy of anything unreadable before a new pet overwrites it.
+  try { if (raw) localStorage.setItem(`${KEY}-backup`, raw); } catch { /* storage blocked */ }
   return null;
 }
 
@@ -28,8 +28,9 @@ const clockText = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0'
 let face = 'ok', flash = null, flashTimer;
 
 // A short-lived reaction: a movement, maybe a face, a line and some symbols.
-function react({ move, mood, says, symbol, count }) {
+function react({ move, mood, says, symbol, count, sound }) {
   if (pet.hearts === 0) return;
+  if (sound) Sound.play(sound);
   if (mood || says) {
     clearTimeout(flashTimer);
     flash = { mood, says };
@@ -41,20 +42,21 @@ function react({ move, mood, says, symbol, count }) {
 }
 
 // Reactions to how the puzzle is going. Not every move, so it stays a surprise.
-const cheer = () => Math.random() < 0.6 && react({ move: Pets.pick(['hop', 'wiggle']), mood: 'excited', symbol: '✨', count: 3 });
-const worry = () => Math.random() < 0.6 && react({ move: Pets.pick(['tilt', 'tremble']), symbol: '❓', count: 1 });
+const cheer = () => Math.random() < 0.6 && react({ move: Pets.pick(['hop', 'wiggle']), mood: 'excited', symbol: '✨', count: 3, sound: 'good' });
+const worry = () => Math.random() < 0.6 && react({ move: Pets.pick(['tilt', 'tremble']), symbol: '❓', count: 1, sound: 'bad' });
 
 function pat() {
   if (pet.hearts === 0) return;
   const name = pet.name || Game.SPECIES[pet.species];
   if (pet.hearts < Game.MAX_HEARTS) {
-    return react({ move: 'squish', says: `${name} likes pats, but would love some food.`, symbol: '🤍', count: 3 });
+    return react({ move: 'squish', says: `${name} likes pats, but would love some food.`, symbol: '🤍', count: 3, sound: 'pat' });
   }
   react({
     move: Pets.pick(['squish', 'wiggle', 'hop']),
     mood: 'happy',
     says: Pets.pick([`${name} purrs.`, `${name} leans into your hand.`, `${name} giggles!`, `${name} wants more pats.`]),
     symbol: Pets.pick(['💗', '💕', '🎵']),
+    sound: 'pat',
   });
 }
 
@@ -89,13 +91,18 @@ function renderPet() {
   const key = `${pet.species} ${pet.hue} ${mood}`;
   if ($('art').dataset.key !== key) { $('art').innerHTML = Pets.svg(pet.species, pet.hue, mood); $('art').dataset.key = key; }
   face = mood;
-  $('mood').textContent = (missed && !dead ? `You missed ${missed} day${missed > 1 ? 's' : ''}. ` : '') + says;
+  const line = (missed && !dead ? `You missed ${missed} day${missed > 1 ? 's' : ''}. ` : '') + says;
+  if ($('mood').textContent !== line) $('mood').textContent = line; // avoid repeat announcements
+  $('art').setAttribute('aria-label', dead ? `${name} has died` : `Pat ${name}`);
+  $('hearts').setAttribute('aria-label', `${pet.hearts} of ${Game.MAX_HEARTS} hearts`);
   $('hearts').textContent = '❤️'.repeat(pet.hearts) + '🖤'.repeat(Game.MAX_HEARTS - pet.hearts);
   $('streak').textContent = pet.streak;
   $('treats').textContent = pet.treats;
   document.body.classList.toggle('night', Pets.isNight());
   $('feed').hidden = dead;
-  $('feed').disabled = pet.treats === 0 || pet.hearts === Game.MAX_HEARTS;
+  const full = pet.hearts === Game.MAX_HEARTS;
+  $('feed').textContent = full ? 'Give a snack' : 'Feed a treat';
+  $('feed').disabled = !full && pet.treats === 0;
   $('again').hidden = !dead;
   $('name').value = pet.name;
   $('name').placeholder = Game.SPECIES[pet.species];
@@ -130,6 +137,7 @@ function win() {
     move: { fast: 'spin', steady: 'hop', slow: 'nod' }[speed],
     symbol: { fast: '🎉', steady: '💗', slow: '💤' }[speed],
     count: speed === 'fast' ? 10 : 5,
+    sound: 'win',
   });
 }
 
@@ -178,7 +186,7 @@ function showPuzzle() {
     save();
     renderPet();
     play();
-    $('puzzle').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    $('puzzle').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
     react({ move: 'hop', symbol: '❗', count: 1 });
     tick();
   }));
@@ -197,12 +205,15 @@ function start() {
 
 $('name').onchange = (e) => { pet.name = e.target.value.trim(); save(); renderPet(); };
 $('feed').onclick = () => {
-  const fed = Game.feed(pet);
-  if (fed === pet) return;
-  pet = fed;
-  save();
+  // A full pet can still snack for fun, which costs nothing.
+  if (pet.hearts < Game.MAX_HEARTS) {
+    const fed = Game.feed(pet);
+    if (fed === pet) return;
+    pet = fed;
+    save();
+  }
   Pets.treat($('stage'), Pets.pick(Game.FOODS));
-  react({ move: 'chomp', mood: 'happy', says: 'Nom nom nom!', symbol: '💗' });
+  react({ move: 'chomp', mood: 'happy', says: 'Nom nom nom!', symbol: '💗', sound: 'eat' });
 };
 $('art').onclick = pat;
 $('again').onclick = () => {
@@ -212,6 +223,35 @@ $('again').onclick = () => {
   renderPet();
   showPuzzle();
 };
+
+// Games redraw their boards, so put keyboard focus back where it was.
+let focusAt = -1;
+const boardButtons = () => [...$('board').querySelectorAll('button')];
+$('board').addEventListener('click', () => { focusAt = boardButtons().indexOf(document.activeElement); }, true);
+new MutationObserver(() => {
+  const now = document.activeElement;
+  if (focusAt < 0 || (now && now !== document.body && !now.disabled)) return;
+  const all = boardButtons();
+  const usable = (b) => !b.disabled && !b.classList.contains('gap'); // the gap is invisible
+  (all.slice(focusAt).find(usable) || all.find(usable))?.focus({ preventScroll: true });
+}).observe($('board'), { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+
+// How to play: shown on the first visit, and from the ? button.
+$('how').onclick = () => $('guide').showModal();
+$('close').onclick = () => $('guide').close();
+try {
+  if (!localStorage.getItem(`${KEY}-seen`)) {
+    $('guide').showModal();
+    localStorage.setItem(`${KEY}-seen`, '1');
+  }
+} catch { /* storage blocked */ }
+
+const showSound = () => {
+  $('sound').textContent = Sound.on() ? '🔊' : '🔇';
+  $('sound').setAttribute('aria-pressed', Sound.on());
+};
+$('sound').onclick = () => { Sound.toggle(); showSound(); Sound.play('pat'); };
+showSound();
 
 setInterval(tick, 1000);
 Pets.fidget($('art'), () => face);

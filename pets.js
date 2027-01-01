@@ -97,6 +97,7 @@ const Pets = (() => {
 
   // Does something random every few seconds, to suit the pet's current face.
   function fidget(el, face) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const next = () => setTimeout(() => {
       const moves = IDLE[face()];
       if (moves.length && !el.dataset.move) act(el, pick(moves));

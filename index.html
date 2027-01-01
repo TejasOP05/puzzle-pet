@@ -3,17 +3,29 @@
 <head>
   <meta charset="utf-8">
   <!-- Only this site's own scripts may run, and the page cannot send data anywhere. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="Solve a daily puzzle to keep your pet alive.">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Puzzle Nom</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://puzzlenom.netlify.app/">
+  <meta property="og:title" content="Puzzle Nom">
+  <meta property="og:description" content="Solve a daily puzzle to keep your pet alive.">
+  <meta property="og:image" content="https://puzzlenom.netlify.app/og.png">
+  <meta name="twitter:card" content="summary_large_image">
   <script src="redirect.js"></script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main>
-    <h1>Puzzle Nom</h1>
+    <header>
+      <button id="how" class="icon" aria-label="How to play">?</button>
+      <h1>Puzzle Nom</h1>
+      <button id="sound" class="icon" aria-label="Sound"></button>
+    </header>
 
     <section class="card home">
       <div class="scene">
@@ -39,10 +51,22 @@
       <p id="next"></p>
     </section>
   </main>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <h2 id="guide-title">How to play</h2>
+    <ul>
+      <li><span>🐣</span> You have a new pet. Give it a name and pat it.</li>
+      <li><span>🧩</span> Solve one puzzle each day to earn treats. Faster earns more.</li>
+      <li><span>❤️</span> A missed day costs a heart. Lose all three and your pet dies.</li>
+      <li><span>🍖</span> Feed a treat to win back a heart.</li>
+    </ul>
+    <p>Your pet is saved in this browser, on this device.</p>
+    <button id="close" autofocus>Let's play</button>
+  </dialog>
   <script src="logic.js"></script>
   <script src="words.js"></script>
   <script src="pets.js"></script>
   <script src="puzzles.js"></script>
+  <script src="sound.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

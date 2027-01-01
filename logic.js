@@ -1,6 +1,8 @@
 // Game rules and puzzle generation. No DOM in here, so it can be tested on its own.
 const Game = (() => {
   const MAX_HEARTS = 3;
+  // Raise this when the saved shape changes, and teach restore() to upgrade older saves.
+  const SAVE_VERSION = 2;
   const FOODS = ['🍎', '🐟', '🥕', '🍪', '🧀'];
   const SPECIES = ['Mochi', 'Sprout', 'Pebble', 'Nimbus', 'Biscuit', 'Inky', 'Ember', 'Clover', 'Prickle', 'Axel'];
   const PUZZLES = ['lanterns', 'snacks', 'tiles', 'pairs', 'sudoku', 'maze', 'jumble', 'hunt', 'sniff'];
@@ -22,6 +24,7 @@ const Game = (() => {
 
   function adopt(today, rand = Math.random) {
     return {
+      v: SAVE_VERSION,
       species: Math.floor(rand() * SPECIES.length),
       hue: Math.floor(rand() * 360),
       name: '',
@@ -36,6 +39,23 @@ const Game = (() => {
       result: null, // { tier, seconds, record } for the last solve
       best: {}, // fastest seconds per puzzle type
     };
+  }
+
+  // Turns saved data into a pet. Older saves get defaults for newer fields.
+  // Returns null if the data is damaged. It can be edited by hand, so nothing is trusted.
+  function restore(data) {
+    const within = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+    if (!data || typeof data !== 'object' || !within(data.species, SPECIES.length - 1) || !within(data.hue, 359)
+      || !within(data.hearts, MAX_HEARTS) || !Number.isInteger(data.born) || !Number.isInteger(data.settled)) return null;
+    const pet = { ...adopt(data.born, () => 0), ...data, v: SAVE_VERSION };
+    if (!within(pet.treats, 1e6) || !within(pet.streak, 1e6) || typeof pet.name !== 'string') return null;
+    pet.name = pet.name.slice(0, 16);
+    if (!pet.best || typeof pet.best !== 'object') pet.best = {};
+    if (pet.solved !== null && !['fast', 'steady', 'slow'].includes(pet.result?.tier)) {
+      pet.result = { tier: 'steady', seconds: 0, record: false };
+    }
+    if (pet.timer && !Number.isFinite(pet.timer.at)) pet.timer = null;
+    return pet;
   }
 
   // Charge one heart for each fully finished day without a solve.
@@ -257,7 +277,7 @@ const Game = (() => {
 
   return {
     SIDE, TRIES, sniffWord, sniff, pairs, hunt, clashes, countSolutions, sudoku, MAZE, maze, mazeMove, WORDS, words, scramble,
-    MAX_HEARTS, FOODS, SPECIES, PACE, dayNumber, puzzleFor, tier, adopt, settle, begin, solve, feed,
+    MAX_HEARTS, SAVE_VERSION, restore, FOODS, SPECIES, PACE, dayNumber, puzzleFor, tier, adopt, settle, begin, solve, feed,
     press, lanterns, snackCode, score, tiles, slide, tilesSolved,
   };
 })();
