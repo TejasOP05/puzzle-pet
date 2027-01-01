@@ -1,46 +1,73 @@
-// Short synthesised beeps, so there are no audio files. On unless the player mutes it.
+// Every sound is synthesised here, so there are no audio files. On unless the player mutes it.
 const Sound = (() => {
   const KEY = 'puzzle-pet-sound';
-  const TUNES = { pat: [660, 880], good: [590, 780], bad: [260, 200], win: [523, 659, 784, 1047] };
+
+  // A note is [pitch, start, length, { to, wave, vol }]. "to" slides the pitch.
+  const notes = (pitches, gap, length, extra) => pitches.map((p, i) => [p, i * gap, length, extra]);
+  const nom = [0, 0.22, 0.44].map((at) => [230, 0.5 + at, 0.18, { to: 140, wave: 'sawtooth', vol: 0.35, mouth: true }]);
+
+  const SOUNDS = {
+    // the pet
+    purr: Array.from({ length: 9 }, (_, i) => [95, i * 0.055, 0.045, { wave: 'triangle', vol: 0.3 }]),
+    squeak: [[700, 0, 0.16, { to: 1500 }]],
+    giggle: notes([900, 1150, 950, 1250], 0.08, 0.07, { wave: 'triangle' }),
+    whine: [[620, 0, 0.45, { to: 330, wave: 'triangle' }]],
+    eat: nom, // timed to land with the treat
+    heart: notes([784, 988, 1319], 0.1, 0.22).map(([p, at, l]) => [p, 1.25 + at, l]),
+    snore: [[90, 0, 0.5, { to: 130, wave: 'sawtooth', vol: 0.12, mouth: true }], [420, 0.65, 0.4, { to: 260, vol: 0.06 }]],
+    hatch: [[180, 0, 0.05, { wave: 'square' }], [220, 0.14, 0.05, { wave: 'square' }], ...notes([523, 784, 1047], 0.1, 0.18).map(([p, at, l]) => [p, 0.3 + at, l])],
+    // moves in the games
+    ding: [[880, 0, 0.18, { wave: 'triangle' }]],
+    slide: [[420, 0, 0.09, { to: 250, wave: 'triangle' }]],
+    flip: [[300, 0, 0.07, { to: 900 }]],
+    tick: [[1200, 0, 0.03, { wave: 'square', vol: 0.04 }]],
+    step: [[170, 0, 0.07, { to: 110, wave: 'triangle', vol: 0.2 }]],
+    key: [[640, 0, 0.04, { wave: 'square', vol: 0.04 }]],
+    pop: [[500, 0, 0.08, { to: 1000 }]],
+    // how it is going
+    start: notes([440, 660, 880], 0.09, 0.1, { wave: 'square', vol: 0.05 }),
+    good: notes([590, 780], 0.09, 0.16),
+    bad: notes([260, 200], 0.12, 0.16, { wave: 'square', vol: 0.05 }),
+    restart: [[900, 0, 0.35, { to: 200 }]],
+    winFast: [...notes([523, 659, 784, 1047, 1319], 0.08, 0.14, { wave: 'square', vol: 0.06 }), [1047, 0.45, 0.5], [1319, 0.45, 0.5], [1568, 0.45, 0.5]],
+    win: notes([523, 659, 784, 1047], 0.12, 0.22),
+    winSlow: [[500, 0, 0.6, { to: 250, wave: 'triangle' }], [523, 0.7, 0.3], [659, 0.85, 0.4]],
+  };
+
+  // Schedules a sound on any audio context.
+  function draw(ctx, name) {
+    for (const [pitch, start, length, { to, wave = 'sine', vol = 0.12, mouth } = {}] of SOUNDS[name]) {
+      const at = ctx.currentTime + 0.02 + start;
+      const tone = ctx.createOscillator(), volume = ctx.createGain();
+      tone.type = wave;
+      tone.frequency.setValueAtTime(pitch, at);
+      if (to) tone.frequency.exponentialRampToValueAtTime(to, at + length);
+      volume.gain.setValueAtTime(0.001, at);
+      volume.gain.exponentialRampToValueAtTime(vol, at + Math.min(0.02, length / 3));
+      volume.gain.exponentialRampToValueAtTime(0.001, at + length);
+      if (mouth) { // a filter that opens and closes, for a "nom"
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(250, at);
+        filter.frequency.linearRampToValueAtTime(1400, at + length * 0.4);
+        filter.frequency.linearRampToValueAtTime(250, at + length);
+        tone.connect(filter).connect(volume);
+      } else tone.connect(volume);
+      volume.connect(ctx.destination);
+      tone.start(at);
+      tone.stop(at + length + 0.02);
+    }
+  }
+
   let enabled = true, audio;
   try { enabled = localStorage.getItem(KEY) !== 'off'; } catch { /* storage blocked */ }
 
   function play(name) {
-    if (!enabled || !window.AudioContext) return;
+    // Browsers block sound until the player has tapped or typed something.
+    if (!enabled || !window.AudioContext || navigator.userActivation?.hasBeenActive === false) return;
     audio ||= new AudioContext();
     audio.resume();
-    if (name === 'eat') return munch();
-    TUNES[name].forEach((pitch, i) => {
-      const at = audio.currentTime + i * 0.09;
-      const tone = audio.createOscillator(), volume = audio.createGain();
-      tone.frequency.value = pitch;
-      volume.gain.setValueAtTime(0.08, at);
-      volume.gain.exponentialRampToValueAtTime(0.001, at + 0.16);
-      tone.connect(volume).connect(audio.destination);
-      tone.start(at);
-      tone.stop(at + 0.17);
-    });
-  }
-
-  // Three "nom"s: a buzzy voice whose filter opens and closes like a mouth.
-  function munch() {
-    for (let i = 0; i < 3; i++) {
-      const at = audio.currentTime + 0.5 + i * 0.22; // starts as the treat reaches the mouth
-      const voice = audio.createOscillator(), mouth = audio.createBiquadFilter(), volume = audio.createGain();
-      voice.type = 'sawtooth';
-      voice.frequency.setValueAtTime(230, at);
-      voice.frequency.exponentialRampToValueAtTime(140, at + 0.17);
-      mouth.type = 'lowpass';
-      mouth.frequency.setValueAtTime(250, at);
-      mouth.frequency.linearRampToValueAtTime(1400, at + 0.07);
-      mouth.frequency.linearRampToValueAtTime(250, at + 0.17);
-      volume.gain.setValueAtTime(0.001, at);
-      volume.gain.exponentialRampToValueAtTime(0.35, at + 0.04);
-      volume.gain.exponentialRampToValueAtTime(0.001, at + 0.18);
-      voice.connect(mouth).connect(volume).connect(audio.destination);
-      voice.start(at);
-      voice.stop(at + 0.2);
-    }
+    draw(audio, name);
   }
 
   function toggle() {
@@ -48,5 +75,5 @@ const Sound = (() => {
     try { localStorage.setItem(KEY, enabled ? 'on' : 'off'); } catch { /* storage blocked */ }
   }
 
-  return { play, toggle, on: () => enabled };
+  return { play, draw, toggle, on: () => enabled, names: Object.keys(SOUNDS) };
 })();

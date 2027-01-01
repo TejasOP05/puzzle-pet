@@ -16,10 +16,11 @@ Adopt a pet and keep it alive by solving a puzzle every day.
 
 Plain HTML, CSS and JavaScript with no build step. Open `index.html` to run it.
 
-Before pushing, open both test pages and check that nothing says `FAIL`:
+Before pushing, open the test pages and check that nothing says `FAIL`:
 
 - `tests/index.html`: rules, puzzle generators and save upgrades
 - `tests/games.html`: solves all 9 games through their real screens
+- `tests/sounds.html`: checks every sound, with a button to hear each one
 
 Pushing to `main` deploys to Netlify.
 

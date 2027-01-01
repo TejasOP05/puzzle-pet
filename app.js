@@ -49,14 +49,14 @@ function pat() {
   if (pet.hearts === 0) return;
   const name = pet.name || Game.SPECIES[pet.species];
   if (pet.hearts < Game.MAX_HEARTS) {
-    return react({ move: 'squish', says: `${name} likes pats, but would love some food.`, symbol: '🤍', count: 3, sound: 'pat' });
+    return react({ move: 'squish', says: `${name} likes pats, but would love some food.`, symbol: '🤍', count: 3, sound: 'whine' });
   }
   react({
     move: Pets.pick(['squish', 'wiggle', 'hop']),
     mood: 'happy',
     says: Pets.pick([`${name} purrs.`, `${name} leans into your hand.`, `${name} giggles!`, `${name} wants more pats.`]),
     symbol: Pets.pick(['💗', '💕', '🎵']),
-    sound: 'pat',
+    sound: Pets.pick(['purr', 'squeak', 'giggle']),
   });
 }
 
@@ -119,7 +119,7 @@ function tick() {
   if (!running()) return;
   $('clock').textContent = clockText(elapsed());
   const pace = Game.tier(Game.puzzleFor(shownDay), elapsed());
-  if (pace !== shownPace) { shownPace = pace; renderPet(); }
+  if (pace !== shownPace) { shownPace = pace; renderPet(); if (pace === 'slow') Sound.play('snore'); }
 }
 
 function win() {
@@ -135,7 +135,7 @@ function win() {
     move: { fast: 'spin', steady: 'hop', slow: 'nod' }[speed],
     symbol: { fast: '🎉', steady: '💗', slow: '💤' }[speed],
     count: speed === 'fast' ? 10 : 5,
-    sound: 'win',
+    sound: { fast: 'winFast', steady: 'win', slow: 'winSlow' }[speed],
   });
 }
 
@@ -157,7 +157,7 @@ function play() {
   $('board').replaceChildren(root);
   list[Game.puzzleFor(shownDay)].play(shownDay, {
     root, win, cheer, worry,
-    restart: () => react({ move: 'tremble', symbol: '💦', count: 2 }),
+    restart: () => react({ move: 'tremble', symbol: '💦', count: 2, sound: 'restart' }),
   });
 }
 
@@ -185,7 +185,7 @@ function showPuzzle() {
     renderPet();
     play();
     $('puzzle').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
-    react({ move: 'hop', symbol: '❗', count: 1 });
+    react({ move: 'hop', symbol: '❗', count: 1, sound: 'start' });
     tick();
   }));
 }
@@ -203,12 +203,14 @@ function start() {
 
 $('name').onchange = (e) => { pet.name = e.target.value.trim(); save(); renderPet(); };
 $('feed').onclick = () => {
+  const heartsBefore = pet.hearts;
   const fed = Game.feed(pet);
   if (fed === pet) return;
   pet = fed;
   save();
   Pets.treat($('stage'), Pets.pick(Game.FOODS));
   react({ move: 'chomp', mood: 'happy', says: 'Nom nom nom!', symbol: '💗', sound: 'eat' });
+  if (pet.hearts > heartsBefore) Sound.play('heart');
 };
 $('art').onclick = pat;
 $('again').onclick = () => {
@@ -217,12 +219,27 @@ $('again').onclick = () => {
   save();
   renderPet();
   showPuzzle();
+  Sound.play('hatch');
 };
 
 // Games redraw their boards, so put keyboard focus back where it was.
 let focusAt = -1;
 const boardButtons = () => [...$('board').querySelectorAll('button')];
-$('board').addEventListener('click', () => { focusAt = boardButtons().indexOf(document.activeElement); }, true);
+const MOVE_SOUNDS = { lanterns: 'ding', snacks: 'pop', tiles: 'slide', pairs: 'flip', sudoku: 'tick', maze: 'step', jumble: 'key', hunt: 'pop', sniff: 'key' };
+const moveSound = () => running() && Sound.play(MOVE_SOUNDS[Game.puzzleFor(shownDay)]);
+
+// Noted on the way down, before the game's own handler redraws the board.
+$('board').addEventListener('click', (e) => {
+  focusAt = boardButtons().indexOf(document.activeElement);
+  const pressed = e.target.closest('button');
+  if (pressed && pressed.textContent !== 'Start over') moveSound(); // that one has its own
+}, true);
+// The maze and the word hunt can also be played from a keyboard.
+addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  const type = Game.puzzleFor(shownDay);
+  if ((type === 'maze' && e.key.startsWith('Arrow')) || (type === 'sniff' && /^([a-z]|Backspace)$/i.test(e.key))) moveSound();
+});
 new MutationObserver(() => {
   const now = document.activeElement;
   if (focusAt < 0 || (now && now !== document.body && !now.disabled)) return;
@@ -245,7 +262,7 @@ const showSound = () => {
   $('sound').textContent = Sound.on() ? '🔊' : '🔇';
   $('sound').setAttribute('aria-pressed', Sound.on());
 };
-$('sound').onclick = () => { Sound.toggle(); showSound(); Sound.play('pat'); };
+$('sound').onclick = () => { Sound.toggle(); showSound(); Sound.play('squeak'); };
 showSound();
 
 setInterval(tick, 1000);
