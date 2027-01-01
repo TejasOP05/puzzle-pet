@@ -1,0 +1,222 @@
+const KEY = 'puzzle-pet';
+const $ = (id) => document.getElementById(id);
+
+// ?skip=3 shows what happens 3 days from now. Nothing is saved while previewing.
+const skip = Math.max(0, parseInt(new URLSearchParams(location.search).get('skip'), 10) || 0);
+const today = () => Game.dayNumber() + skip;
+
+let pet, missed = 0, shownDay, shownPace;
+
+function load() {
+  try {
+    const p = JSON.parse(localStorage.getItem(KEY));
+    if (p && Number.isInteger(p.hearts) && Number.isInteger(p.settled) && p.best) return p;
+  } catch { /* unreadable or blocked storage: start fresh */ }
+  return null;
+}
+
+function save() {
+  if (skip) return;
+  try { localStorage.setItem(KEY, JSON.stringify(pet)); } catch { /* storage blocked */ }
+}
+
+const running = () => pet.hearts > 0 && pet.timer?.day === shownDay && pet.solved !== shownDay;
+const elapsed = () => Math.max(0, Math.floor((Date.now() - pet.timer.at) / 1000));
+const clockText = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+let face = 'ok', flash = null, flashTimer;
+
+// A short-lived reaction: a movement, maybe a face, a line and some symbols.
+function react({ move, mood, says, symbol, count }) {
+  if (pet.hearts === 0) return;
+  if (mood || says) {
+    clearTimeout(flashTimer);
+    flash = { mood, says };
+    flashTimer = setTimeout(() => { flash = null; renderPet(); }, 1600);
+    renderPet();
+  }
+  if (move) Pets.act($('art'), move);
+  if (symbol) Pets.burst($('stage'), symbol, count);
+}
+
+// Reactions to how the puzzle is going. Not every move, so it stays a surprise.
+const cheer = () => Math.random() < 0.6 && react({ move: Pets.pick(['hop', 'wiggle']), mood: 'excited', symbol: '✨', count: 3 });
+const worry = () => Math.random() < 0.6 && react({ move: Pets.pick(['tilt', 'tremble']), symbol: '❓', count: 1 });
+
+function pat() {
+  if (pet.hearts === 0) return;
+  const name = pet.name || Game.SPECIES[pet.species];
+  if (pet.hearts < Game.MAX_HEARTS) {
+    return react({ move: 'squish', says: `${name} likes pats, but would love some food.`, symbol: '🤍', count: 3 });
+  }
+  react({
+    move: Pets.pick(['squish', 'wiggle', 'hop']),
+    mood: 'happy',
+    says: Pets.pick([`${name} purrs.`, `${name} leans into your hand.`, `${name} giggles!`, `${name} wants more pats.`]),
+    symbol: Pets.pick(['💗', '💕', '🎵']),
+  });
+}
+
+// What the pet looks like and says right now.
+function reaction(name) {
+  const done = pet.solved === shownDay;
+  if (pet.hearts === 0) return ['dead', `${name} died of hunger after ${pet.diedOn - pet.born} days with you.`];
+  if (running()) {
+    return {
+      fast: ['excited', `${name} is bouncing! Go, go, go!`],
+      steady: ['ok', `${name} is watching you think.`],
+      slow: ['sleepy', `${name} is nodding off…`],
+    }[Game.tier(Game.puzzleFor(shownDay), elapsed())];
+  }
+  if (pet.hearts === 1) return ['starving', `${name} is starving! One more missed day and it's over.`];
+  if (pet.hearts === 2) return ['hungry', `${name} is hungry. ${done ? 'A treat would help.' : 'Solve today to earn a treat.'}`];
+  if (!done) return ['ok', `${name} is waiting for today's puzzle.`];
+  return {
+    fast: ['ecstatic', `WOW. ${name} has never seen anything so fast!`],
+    steady: ['happy', `Nicely done. ${name} is full and happy.`],
+    slow: ['sleepy', `${name} dozed off waiting, but woke up for the treat.`],
+  }[pet.result.tier];
+}
+
+function renderPet() {
+  const dead = pet.hearts === 0;
+  const name = pet.name || Game.SPECIES[pet.species];
+  let [mood, says] = reaction(name);
+  mood = flash?.mood || mood;
+  says = flash?.says || says;
+  // Redraw only on a change, so blinking is not reset every time.
+  const key = `${pet.species} ${pet.hue} ${mood}`;
+  if ($('art').dataset.key !== key) { $('art').innerHTML = Pets.svg(pet.species, pet.hue, mood); $('art').dataset.key = key; }
+  face = mood;
+  $('mood').textContent = (missed && !dead ? `You missed ${missed} day${missed > 1 ? 's' : ''}. ` : '') + says;
+  $('hearts').textContent = '❤️'.repeat(pet.hearts) + '🖤'.repeat(Game.MAX_HEARTS - pet.hearts);
+  $('streak').textContent = pet.streak;
+  $('treats').textContent = pet.treats;
+  document.body.classList.toggle('night', Pets.isNight());
+  $('feed').hidden = dead;
+  $('feed').disabled = pet.treats === 0 || pet.hearts === Game.MAX_HEARTS;
+  $('again').hidden = !dead;
+  $('name').value = pet.name;
+  $('name').placeholder = Game.SPECIES[pet.species];
+  $('puzzle').hidden = dead;
+}
+
+function showNext() {
+  const now = new Date();
+  const mins = Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 60000);
+  $('next').textContent = `⏳ Next puzzle in ${Math.floor(mins / 60)}h ${mins % 60}m`;
+}
+
+function tick() {
+  if (today() !== shownDay) return start(); // a tab left open overnight moves on
+  if (pet.hearts > 0 && pet.solved === shownDay) showNext();
+  if (!running()) return;
+  $('clock').textContent = clockText(elapsed());
+  const pace = Game.tier(Game.puzzleFor(shownDay), elapsed());
+  if (pace !== shownPace) { shownPace = pace; renderPet(); }
+}
+
+function win() {
+  if (today() !== shownDay) return start();
+  pet = Game.solve(pet, shownDay, elapsed());
+  missed = 0;
+  save();
+  flash = null;
+  renderPet();
+  showDone();
+  const speed = pet.result.tier;
+  react({
+    move: { fast: 'spin', steady: 'hop', slow: 'nod' }[speed],
+    symbol: { fast: '🎉', steady: '💗', slow: '💤' }[speed],
+    count: speed === 'fast' ? 10 : 5,
+  });
+}
+
+function showDone() {
+  document.body.classList.remove('playing');
+  showNext();
+  const { seconds, record } = pet.result;
+  $('title').textContent = 'Solved! 🎉';
+  $('help').textContent = 'A new puzzle arrives tomorrow. A 7-day streak gives bonus treats.';
+  $('clock').textContent = clockText(seconds) + (record ? '  🏆 new best' : '');
+  $('board').replaceChildren();
+}
+
+const { list, button } = Puzzles;
+
+function play() {
+  document.body.classList.add('playing');
+  const root = document.createElement('div');
+  $('board').replaceChildren(root);
+  list[Game.puzzleFor(shownDay)].play(shownDay, {
+    root, win, cheer, worry,
+    restart: () => react({ move: 'tremble', symbol: '💦', count: 2 }),
+  });
+}
+
+function showPuzzle() {
+  document.body.classList.remove('playing');
+  $('next').textContent = '';
+  const type = Game.puzzleFor(shownDay);
+  const puzzle = list[type];
+  $('title').textContent = `${puzzle.icon} ${puzzle.title}`;
+  $('help').textContent = puzzle.help;
+  $('clock').textContent = '';
+  if (running()) { // already started, e.g. after a reload
+    play();
+    tick();
+    return;
+  }
+  const [fast, slow] = Game.PACE[type];
+  const pace = document.createElement('p');
+  pace.textContent = `Under ${clockText(fast)} is fast (2 treats). Over ${clockText(slow)} is sleepy time.`;
+  $('board').replaceChildren(pace, button('Start', () => {
+    if (today() !== shownDay) return start();
+    pet = Game.begin(pet, shownDay, Date.now());
+    shownPace = 'fast';
+    save();
+    renderPet();
+    play();
+    $('puzzle').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    react({ move: 'hop', symbol: '❗', count: 1 });
+    tick();
+  }));
+}
+
+function start() {
+  shownDay = today();
+  shownPace = undefined;
+  ({ pet, missed } = Game.settle(load() || Game.adopt(Game.dayNumber()), shownDay));
+  save();
+  renderPet();
+  if (pet.solved === shownDay) showDone();
+  else if (pet.hearts > 0) showPuzzle();
+  if (missed) react({ move: 'droop', symbol: '💧', count: 4 });
+}
+
+$('name').onchange = (e) => { pet.name = e.target.value.trim(); save(); renderPet(); };
+$('feed').onclick = () => {
+  const fed = Game.feed(pet);
+  if (fed === pet) return;
+  pet = fed;
+  save();
+  Pets.treat($('stage'), Pets.pick(Game.FOODS));
+  react({ move: 'chomp', mood: 'happy', says: 'Nom nom nom!', symbol: '💗' });
+};
+$('art').onclick = pat;
+$('again').onclick = () => {
+  pet = Game.adopt(shownDay);
+  missed = 0;
+  save();
+  renderPet();
+  showPuzzle();
+};
+
+setInterval(tick, 1000);
+Pets.fidget($('art'), () => face);
+
+if (skip) {
+  $('preview').hidden = false;
+  $('preview').textContent = `Preview: ${skip} day(s) from now. Nothing here is saved.`;
+}
+start();

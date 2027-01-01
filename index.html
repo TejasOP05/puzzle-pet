@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Puzzle Pet</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav><a href="index.html" aria-current="page"><span>🏠</span>Today</a><a href="games.html"><span>🎮</span>Practice</a><a href="gallery.html"><span>🐾</span>Pets</a></nav>
+  <main>
+    <h1>Puzzle Pet</h1>
+    <p id="preview" class="note" hidden></p>
+
+    <section class="card home">
+      <div class="scene">
+        <i class="sun"></i><i class="cloud"></i><i class="cloud two"></i>
+        <div id="stage"><button id="art" title="Pat your pet"></button></div>
+      </div>
+      <input id="name" maxlength="16" aria-label="Pet name">
+      <div id="hearts"></div>
+      <p id="mood" role="status"></p>
+      <div class="row">
+        <span class="chip" title="Day streak">🔥 <b id="streak"></b></span>
+        <span class="chip" title="Treats saved">🍖 <b id="treats"></b></span>
+        <button id="feed">Feed a treat</button>
+        <button id="again" hidden>Adopt a new pet</button>
+      </div>
+    </section>
+
+    <section class="card" id="puzzle">
+      <h2 id="title"></h2>
+      <p id="help"></p>
+      <p id="clock"></p>
+      <div id="board"></div>
+      <p id="next"></p>
+    </section>
+  </main>
+  <script src="logic.js"></script>
+  <script src="words.js"></script>
+  <script src="pets.js"></script>
+  <script src="puzzles.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

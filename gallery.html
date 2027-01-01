@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Puzzle Pet gallery</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    main { max-width: 1000px; }
+    #pets { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 14px; }
+    #pets .card { margin: 0; }
+    .art svg { width: 140px; height: 140px; display: block; animation: breathe 3s ease-in-out infinite; transform-origin: 50% 90%; }
+  </style>
+</head>
+<body class="gallery">
+  <nav><a href="index.html"><span>🏠</span>Today</a><a href="games.html"><span>🎮</span>Practice</a><a href="gallery.html" aria-current="page"><span>🐾</span>Pets</a></nav>
+  <main>
+    <h1>Meet the pets</h1>
+    <p>Click a pet to pat it, or try a reaction on all of them.</p>
+    <div class="row" id="controls"></div>
+    <div id="pets"></div>
+  </main>
+  <script src="logic.js"></script>
+  <script src="pets.js"></script>
+  <script>
+    document.body.classList.toggle('night', Pets.isNight());
+    const pets = Game.SPECIES.map((name, i) => {
+      const card = document.createElement('section');
+      card.className = 'card';
+      card.innerHTML = `<div class="scene"><div class="stage"><button class="art" title="Pat ${name}"></button></div></div><div><b>${name}</b></div>`;
+      document.getElementById('pets').append(card);
+      const p = { stage: card.querySelector('.stage'), art: card.querySelector('.art'), hue: (i * 137) % 360, face: 'ok' };
+      p.show = (face) => { p.face = face; p.art.innerHTML = Pets.svg(i, p.hue, face); };
+      p.art.onclick = () => { p.show('happy'); Pets.act(p.art, 'squish'); Pets.burst(p.stage, '💗'); };
+      p.show('ok');
+      Pets.fidget(p.art, () => p.face);
+      return p;
+    });
+    const DEMOS = [
+      ['Calm', 'ok', 'hop'], ['Feed', 'happy', 'chomp', '💗'], ['Solving', 'excited', 'wiggle', '✨'],
+      ['Fast win', 'ecstatic', 'spin', '🎉'], ['Slow', 'sleepy', 'nod', '💤'], ['Hungry', 'hungry', 'droop'],
+      ['Starving', 'starving', 'tremble', '💧'], ['Gone', 'dead', 'droop'],
+    ];
+    for (const [label, face, move, symbol] of DEMOS) {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.onclick = () => pets.forEach((p) => {
+        p.show(face);
+        Pets.act(p.art, move);
+        if (label === 'Feed') Pets.treat(p.stage, Pets.pick(Game.FOODS));
+        if (symbol) Pets.burst(p.stage, symbol, 4);
+      });
+      document.getElementById('controls').append(b);
+    }
+  </script>
+</body>
+</html>
