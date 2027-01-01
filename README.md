@@ -1,4 +1,4 @@
-# Puzzle Pet
+# Puzzle Nom
 
 Adopt a pet and keep it alive by solving a puzzle every day.
 
