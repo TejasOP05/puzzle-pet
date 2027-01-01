@@ -8,7 +8,11 @@ let pet, missed = 0, shownDay, shownPace;
 function load() {
   try {
     const p = JSON.parse(localStorage.getItem(KEY));
-    if (p && Number.isInteger(p.hearts) && Number.isInteger(p.settled) && p.best) return p;
+    // Saved data can be edited by hand, so check it before drawing anything from it.
+    const within = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+    if (p && within(p.species, Game.SPECIES.length - 1) && within(p.hue, 359) && within(p.hearts, Game.MAX_HEARTS)
+      && within(p.treats, 1e6) && within(p.streak, 1e6) && Number.isInteger(p.born) && Number.isInteger(p.settled)
+      && typeof p.name === 'string' && p.best) return p;
   } catch { /* unreadable or blocked storage: start fresh */ }
   return null;
 }
