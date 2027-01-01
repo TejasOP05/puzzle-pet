@@ -1,9 +1,7 @@
 const KEY = 'puzzle-pet';
 const $ = (id) => document.getElementById(id);
 
-// ?skip=3 shows what happens 3 days from now. Nothing is saved while previewing.
-const skip = Math.max(0, parseInt(new URLSearchParams(location.search).get('skip'), 10) || 0);
-const today = () => Game.dayNumber() + skip;
+const today = () => Game.dayNumber();
 
 let pet, missed = 0, shownDay, shownPace;
 
@@ -16,7 +14,6 @@ function load() {
 }
 
 function save() {
-  if (skip) return;
   try { localStorage.setItem(KEY, JSON.stringify(pet)); } catch { /* storage blocked */ }
 }
 
@@ -215,8 +212,4 @@ $('again').onclick = () => {
 setInterval(tick, 1000);
 Pets.fidget($('art'), () => face);
 
-if (skip) {
-  $('preview').hidden = false;
-  $('preview').textContent = `Preview: ${skip} day(s) from now. Nothing here is saved.`;
-}
 start();

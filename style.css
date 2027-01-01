@@ -55,12 +55,10 @@ button:disabled { background: #e6dfea; color: #8d8196; box-shadow: 0 4px 0 #cfc6
 .foods button { font-size: 1.5rem; background: #f1eafa; box-shadow: 0 4px 0 #cdbfe0; padding: 8px 10px; }
 .guess { margin: 6px 0; font-size: 1.25rem; }
 
-.gallery main { max-width: 1040px; }
-.gallery .scene { height: 180px; border-radius: 16px; margin-bottom: 8px; }
 
 @media (min-width: 820px) {
-  body:not(.gallery) main { max-width: 860px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; align-items: start; }
-  body:not(.gallery) h1, #preview { grid-column: 1 / -1; }
+  body main { max-width: 860px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; align-items: start; }
+  body h1 { grid-column: 1 / -1; }
 }
 
 /* Extra games */
@@ -83,11 +81,6 @@ a { color: #b03a62; }
 .count { font-weight: 700; margin: 4px 0 10px; }
 .five { grid-template-columns: repeat(5, 54px); gap: 8px; }
 .grid.five button { width: 54px; height: 54px; font-size: 1.15rem; }
-.practice main { max-width: 460px; }
-.practice #menu { margin-bottom: 14px; }
-.practice #menu button { padding: 8px 12px; font-size: .9rem; }
-.practice .scene { height: 170px; border-radius: 16px; margin-bottom: 12px; }
-.scene.small #art svg { width: 135px; height: 135px; display: block; }
 
 /* Harder games */
 .pairs, .four { grid-template-columns: repeat(4, 64px); }
@@ -108,21 +101,11 @@ a { color: #b03a62; }
 .keys button { flex: 1; min-width: 0; max-width: 40px; padding: 10px 0; background: #f1eafa; box-shadow: 0 3px 0 #cdbfe0; }
 .keys:last-child button:first-child { flex: 2; max-width: 64px; font-size: .75rem; }
 
-/* Navigation and layout */
-nav { position: sticky; top: 10px; z-index: 5; display: flex; gap: 4px; width: fit-content; margin: 10px auto 0; padding: 5px; background: #fff; border: 3px solid var(--ink); border-radius: 99px; box-shadow: 0 5px 0 #3d2c4a22; }
-nav a { display: flex; align-items: center; gap: 6px; padding: 7px 16px; border-radius: 99px; color: var(--ink); font-weight: 700; text-decoration: none; }
-nav a[aria-current] { background: var(--ink); color: #fff; }
+/* Layout */
 main { padding-top: 12px; }
 h1 { font-size: 1.6rem; margin-bottom: 12px; }
 #next { color: var(--soft); font-weight: 700; margin-bottom: 0; }
 #next:empty { display: none; }
-#menu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-#menu .pick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 104px; padding: 10px 6px; font-size: .88rem; line-height: 1.2; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 20px; box-shadow: 0 5px 0 #3d2c4a33; }
-#menu .pick span { font-size: 2.1rem; }
-#menu .pick:hover { background: #fff4d6; }
-.back { display: block; margin-bottom: 12px; padding: 6px 12px; font-size: .85rem; background: #f1eafa; box-shadow: 0 3px 0 #cdbfe0; }
-.practice .scene { height: 140px; }
-.scene.small #art svg { width: 110px; height: 110px; }
 .home .scene, .home #art svg { transition: height .35s, width .35s; }
 .playing .home .scene { height: 160px; }
 .playing .home #art svg { width: 125px; height: 125px; }
@@ -130,7 +113,7 @@ h1 { font-size: 1.6rem; margin-bottom: 12px; }
 .playing #hearts { margin-top: 0; font-size: 1.1rem; }
 .playing #mood { min-height: 0; margin: 10px 0 0; }
 @media (min-width: 820px) {
-  .playing .home { position: sticky; top: 80px; }
+  .playing .home { position: sticky; top: 14px; }
 }
 
 /* Pets */
