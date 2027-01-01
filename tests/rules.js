@@ -14,7 +14,10 @@ const s = G.solve(p, d + 1, 5);
 ok(s.treats === 2 && s.result.tier === 'fast', 'fast solve gives 2 treats');
 ok(G.solve(p, d + 1, 9999).treats === 1, 'slow solve gives 1 treat');
 ok(G.solve(s, d + 1, 5) === s, 'no double solve');
-ok(G.feed({ ...s, hearts: 2 }).hearts === 3 && G.feed(s) === s, 'feeding');
+const hungry = G.feed({ ...s, hearts: 2 }), full = G.feed(s);
+ok(hungry.hearts === 3 && hungry.treats === 1, 'feeding a hungry pet');
+ok(full.hearts === 3 && full.treats === 1, 'feeding a full pet still uses a treat');
+ok(G.feed({ ...s, treats: 0 }).treats === 0, 'no treats, no food');
 ok(G.begin(G.begin(p, d, 5), d, 99).timer.at === 5, 'timer cannot be reset');
 
 // Saves: a pet from before versioning must survive every update

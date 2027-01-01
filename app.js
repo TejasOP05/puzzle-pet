@@ -100,9 +100,7 @@ function renderPet() {
   $('treats').textContent = pet.treats;
   document.body.classList.toggle('night', Pets.isNight());
   $('feed').hidden = dead;
-  const full = pet.hearts === Game.MAX_HEARTS;
-  $('feed').textContent = full ? 'Give a snack' : 'Feed a treat';
-  $('feed').disabled = !full && pet.treats === 0;
+  $('feed').disabled = pet.treats === 0;
   $('again').hidden = !dead;
   $('name').value = pet.name;
   $('name').placeholder = Game.SPECIES[pet.species];
@@ -205,13 +203,10 @@ function start() {
 
 $('name').onchange = (e) => { pet.name = e.target.value.trim(); save(); renderPet(); };
 $('feed').onclick = () => {
-  // A full pet can still snack for fun, which costs nothing.
-  if (pet.hearts < Game.MAX_HEARTS) {
-    const fed = Game.feed(pet);
-    if (fed === pet) return;
-    pet = fed;
-    save();
-  }
+  const fed = Game.feed(pet);
+  if (fed === pet) return;
+  pet = fed;
+  save();
   Pets.treat($('stage'), Pets.pick(Game.FOODS));
   react({ move: 'chomp', mood: 'happy', says: 'Nom nom nom!', symbol: '💗', sound: 'eat' });
 };

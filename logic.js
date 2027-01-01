@@ -96,8 +96,8 @@ const Game = (() => {
   }
 
   function feed(pet) {
-    if (pet.hearts === 0 || pet.hearts >= MAX_HEARTS || pet.treats === 0) return pet;
-    return { ...pet, hearts: pet.hearts + 1, treats: pet.treats - 1 };
+    if (pet.hearts === 0 || pet.treats === 0) return pet;
+    return { ...pet, hearts: Math.min(MAX_HEARTS, pet.hearts + 1), treats: pet.treats - 1 };
   }
 
   // Seeded random, so everyone gets the same puzzle on the same day.
