@@ -2,7 +2,7 @@
 
 Adopt a pet and keep it alive by solving a puzzle every day.
 
-**Play:** https://tejasop05.github.io/puzzle-pet/
+**Play:** https://puzzlenom.netlify.app/
 
 - 3 hearts. A missed day costs one, and at zero your pet dies.
 - Solving earns treats, which win hearts back. Faster solves earn more.
